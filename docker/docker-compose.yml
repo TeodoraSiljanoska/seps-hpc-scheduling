@@ -1,0 +1,40 @@
+# SEPS — Slurm in Docker
+#
+# Default (works offline after build — no pre-pulled HMDC image):
+#   cd docker && docker compose up -d --build
+#   docker compose exec slurm-mini bash -lc "sinfo && cd /data/jobs && sbatch --wrap=hostname && sleep 2 && cat slurm-*.out"
+#
+# Optional: UBCCR Slurm Simulator v3.0 (~6 GB pull, amd64):
+#   docker compose --profile ubccr up -d
+#   docker compose --profile ubccr exec ubccr-slurm-sim bash
+
+services:
+  slurm-mini:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: seps-slurm-mini:22.04
+    container_name: seps_slurm_mini
+    hostname: slurmctl
+    privileged: false
+    volumes:
+      - slurm_jobdata:/data/jobs
+    ports:
+      - "6817:6817"
+      - "6818:6818"
+
+  ubccr-slurm-sim:
+    profiles: ["ubccr"]
+    image: nsimakov/slurm_sim:v3.0
+    container_name: seps_ubccr_slurm_sim
+    hostname: slurm-sim
+    stdin_open: true
+    tty: true
+    volumes:
+      - ubccr_work:/work
+    # Keep container running for interactive tutorials (see UBCCR slurm_sim_tools v3.0)
+    command: ["tail", "-f", "/dev/null"]
+
+volumes:
+  slurm_jobdata:
+  ubccr_work:

@@ -1,0 +1,11 @@
+{
+  "title": "SEPS: Semantically-Enriched Predictive Scheduler for heterogeneous HPC systems (simulator, workload trace and results)",
+  "upload_type": "software",
+  "description": "Discrete-event simulator and experiment code for the paper \"Semantically-Enriched Predictive Scheduling for Heterogeneous HPC Systems: Integrating Knowledge Graph Embeddings with Temporal Prediction\". It contains FCFS, EASY backfill and SEPS schedulers for a 156-node heterogeneous cluster (18,176 CPU cores in three Slurm-like partitions and 192 GPUs), the knowledge-graph/TransE and LSTM/Transformer components, the public NASA Ames iPSC/860 workload trace from the Parallel Workloads Archive, the logs and figures of the 24-seed run reported in the paper, a full reproduction run, and a single-container Slurm configuration. The trace remains under the terms of the Parallel Workloads Archive (data/traces/README.md).",
+  "creators": [
+    {"name": "Siljanoska Taskovska, Teodora", "orcid": "0009-0008-9147-7408", "affiliation": "University St. Kliment Ohridski, Bitola"},
+    {"name": "Mitrevski, Pece", "orcid": "0000-0002-0300-7115", "affiliation": "University St. Kliment Ohridski, Bitola"}
+  ],
+  "license": "mit",
+  "keywords": ["high-performance computing", "job scheduling", "EASY backfilling", "knowledge graph embedding", "TransE", "LSTM", "time-series forecasting", "Slurm", "discrete-event simulation", "Parallel Workloads Archive"]
+}

@@ -1,0 +1,10 @@
+# Environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.ipynb_checkpoints/
+
+# Run-time error stream of local runs
+*.err
