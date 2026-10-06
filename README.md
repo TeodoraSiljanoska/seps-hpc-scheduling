@@ -1,6 +1,6 @@
 # SEPS: Semantically-Enriched Predictive Scheduler for heterogeneous HPC systems
 
-<!-- DOI_BADGE -->
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23186340.svg)](https://doi.org/10.5281/zenodo.23186340)
 
 This repository contains the discrete-event simulator, the workload trace and the results for the article
 
@@ -121,7 +121,10 @@ The ablation on the primary seed reproduces exactly:
 
 ## Citation
 
-Please cite the article and this software. The metadata are in [`CITATION.cff`](CITATION.cff).
+Please cite the article and this software. Version 1.0.0 is archived at Zenodo as
+[10.5281/zenodo.23186340](https://doi.org/10.5281/zenodo.23186340). The concept DOI
+[10.5281/zenodo.23186339](https://doi.org/10.5281/zenodo.23186339) always resolves to the latest version.
+The metadata are in [`CITATION.cff`](CITATION.cff).
 
 ## License
 

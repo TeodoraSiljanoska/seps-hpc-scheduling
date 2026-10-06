@@ -5,6 +5,14 @@ version: 1.0.0
 date-released: 2026-10-06
 license: MIT
 repository-code: "https://github.com/TeodoraSiljanoska/seps-hpc-scheduling"
+doi: 10.5281/zenodo.23186339
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.23186339
+    description: "Concept DOI: all versions, resolves to the latest"
+  - type: doi
+    value: 10.5281/zenodo.23186340
+    description: "Version 1.0.0: code, trace and results accompanying the article"
 authors:
   - family-names: Siljanoska Taskovska
     given-names: Teodora
