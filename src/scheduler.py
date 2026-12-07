@@ -1,12 +1,6 @@
 """
 Partition-aware schedulers modeling Slurm-style partitions + cluster-wide GRES:gpu.
-
-- CPU cores are drawn from the job's Slurm partition (compute / accelerator / highmem).
-- GPUs are a single trackable pool (GRES) shared across partitions, matching common
-  Slurm configurations for accelerator workloads.
-
-SEPS: semantic runtime adjustment + complementarity ranking + optional LSTM forecast
-signals (predicted GPU util, power, temperature) for power-/load-aware backfill scoring.
+SEPS includes causal time-indexed forecast lookup and explicit overrun tracking.
 """
 
 import numpy as np
@@ -16,16 +10,13 @@ from dataclasses import dataclass, field
 
 from .data_generator import PARTITION_CPU_CAPACITY, TOTAL_GPUS, JOB_CATEGORIES
 
-# Fixed category order for the one-hot complementarity baseline (ablation).
 _ONEHOT_CATS: tuple = tuple(sorted(JOB_CATEGORIES.keys()))
 _CAT_TO_ONEHOT_IDX: Dict[str, int] = {c: i for i, c in enumerate(_ONEHOT_CATS)}
-_SEM_EMB_DIM_ONEHOT: int = 96  # match TransE concat width for comparable cosine geometry
+_SEM_EMB_DIM_ONEHOT: int = 96
 
 
-# -----------------------------------------------------------------------
 @dataclass
 class PartitionedClusterState:
-    """Per-partition CPU pools + cluster-wide GPU pool (GRES)."""
     free_cores: Dict[str, int] = field(default_factory=dict)
     free_gpus: int = TOTAL_GPUS
     running_jobs: List[Dict] = field(default_factory=list)
@@ -99,14 +90,12 @@ def _advance(state, queue, events, event_idx_ref):
 
 
 def _raise_if_deadlock(state, queue, events_done: bool) -> None:
-    """Fail fast if queued jobs can never start (demand > partition/GRES capacity)."""
     if not queue or state.running_jobs or not events_done:
         return
     if any(state.can_fit(j) for j in queue):
         return
     raise RuntimeError(
-        "Scheduling deadlock: queued jobs cannot fit any partition or the shared GPU pool "
-        "(check requested_cores vs PARTITION_CPU_CAPACITY and requested_gpus vs TOTAL_GPUS)."
+        "Scheduling deadlock: queued jobs cannot fit any partition or the shared GPU pool."
     )
 
 
@@ -134,6 +123,10 @@ def fcfs_schedule(jobs_df: pd.DataFrame) -> pd.DataFrame:
 
 def backfill_schedule(jobs_df: pd.DataFrame) -> pd.DataFrame:
     jobs = jobs_df.to_dict("records")
+    for job in jobs:
+        job["is_backfilled"] = False
+        job["reservation_overrun"] = False
+        job["overrun_slip_s"] = 0.0
     state = PartitionedClusterState()
     queue: List[Dict] = []
     events = sorted(jobs, key=lambda j: j["submit_time"])
@@ -154,6 +147,7 @@ def backfill_schedule(jobs_df: pd.DataFrame) -> pd.DataFrame:
             est_end = state.current_time + job["requested_time_s"]
             if est_end <= res_time and state.can_fit(job):
                 state.allocate(job)
+                job["is_backfilled"] = True
                 backfilled.append(i)
         for i in reversed(backfilled):
             queue.pop(i)
@@ -167,17 +161,9 @@ def seps_schedule(
     jobs_df: pd.DataFrame,
     semantic_embeddings: np.ndarray,
     category_runtime_factors: Dict[str, float] = None,
-    forecast_profile: Optional[Dict[str, float]] = None,
+    forecast_profile: Optional[Dict] = None,
     embedding_mode: str = "transe",
 ) -> pd.DataFrame:
-    """
-    Semantic-enhanced EASY backfill with optional LSTM forecast profile:
-      forecast_profile keys (all optional, [0,1] for util unless noted):
-        - gpu_util: predicted short-horizon GPU utilization
-        - cpu_util: predicted CPU utilization
-        - power_kw: predicted power (kW)
-        - temperature_c: predicted temperature (°C)
-    """
     if category_runtime_factors is None:
         category_runtime_factors = {}
     fp = forecast_profile or {}
@@ -198,33 +184,52 @@ def seps_schedule(
                 v[ci] = 1.0
             job["_sem_emb"] = v
 
+    for job in jobs:
+        job["is_backfilled"] = False
+        job["reservation_overrun"] = False
+        job["overrun_slip_s"] = 0.0
+
     state = PartitionedClusterState()
     queue: List[Dict] = []
     events = sorted(jobs, key=lambda j: j["submit_time"])
     eidx = [0]
 
-    pred_gpu = float(fp.get("gpu_util", 0.5))
-    pred_cpu = float(fp.get("cpu_util", 0.5))
-    pred_power = float(fp.get("power_kw", 400.0))
-    pred_temp = float(fp.get("temperature_c", 45.0))
+    has_series = "timestamps" in fp and len(fp["timestamps"]) > 0
+    ts_arr = fp["timestamps"] if has_series else None
+
+    def _current_forecast(t_now: float):
+        if not fp:
+            return 0.5, 0.5, 400.0, 45.0
+        if has_series:
+            idx = int(np.searchsorted(ts_arr, t_now, side="right")) - 1
+            idx = max(0, min(idx, len(ts_arr) - 1))
+            return (
+                float(fp["cpu_util"][idx]),
+                float(fp["gpu_util"][idx]),
+                float(fp["power_kw"][idx]),
+                float(fp["temperature_c"][idx]),
+            )
+        return (
+            float(fp.get("cpu_util", 0.5)),
+            float(fp.get("gpu_util", 0.5)),
+            float(fp.get("power_kw", 400.0)),
+            float(fp.get("temperature_c", 45.0)),
+        )
 
     def _adjusted_end(job: Dict) -> float:
         factor = category_runtime_factors.get(job["job_category"], 1.0)
         return state.current_time + job["requested_time_s"] * factor
 
-    def _score(job: Dict, comp: float) -> float:
-        """Complementarity + forecast-aware GPU/power shaping (predictive load)."""
+    def _score(job: Dict, comp: float, pred_cpu: float, pred_gpu: float,
+               pred_power: float, pred_temp: float) -> float:
         score = comp
-        # Encourage GPU backfills when forecast says GPUs are relatively idle
         if job["requested_gpus"] > 0:
             score += 0.2 * (1.0 - pred_gpu) * (job["requested_gpus"] / 8.0)
-        # Power-/thermal-aware: soften promotion of high-draw jobs under hot forecast
         pdraw = float(job.get("power_draw_w", 200.0))
         thermal_pressure = max(0.0, (pred_temp - 35.0) / 40.0)
         power_pressure = max(0.0, (pred_power - 350.0) / 400.0)
         pressure = min(1.0, 0.5 * thermal_pressure + 0.5 * power_pressure)
         score *= max(0.35, 1.0 - pressure * (pdraw / 900.0))
-        # CPU-heavy MPI jobs: slight preference when CPU forecast headroom
         if job["requested_gpus"] == 0 and job["requested_cores"] >= 64:
             score += 0.08 * (1.0 - pred_cpu)
         return score
@@ -239,8 +244,8 @@ def seps_schedule(
             continue
         head = queue[0]
         res_time = state.estimate_reservation_time(head)
-        # One centroid for all candidates in this step (running set unchanged until
-        # allocations below). Avoids O(|queue|×|running|) recomputation of np.mean.
+        pred_cpu, pred_gpu, pred_power, pred_temp = _current_forecast(state.current_time)
+
         running_embs = [j["_sem_emb"] for j in state.running_jobs
                         if "_sem_emb" in j]
         if running_embs:
@@ -265,13 +270,19 @@ def seps_schedule(
             adj_end = _adjusted_end(job)
             if adj_end <= res_time and state.can_fit(job):
                 comp = _complementarity_cached(job)
-                candidates.append((_score(job, comp), i))
+                candidates.append(
+                    (_score(job, comp, pred_cpu, pred_gpu, pred_power, pred_temp), i)
+                )
         candidates.sort(reverse=True)
         backfilled = []
         for _, i in candidates:
             job = queue[i]
             if state.can_fit(job):
                 state.allocate(job)
+                job["is_backfilled"] = True
+                if np.isfinite(res_time) and job["end_time"] > res_time:
+                    job["reservation_overrun"] = True
+                    job["overrun_slip_s"] = float(job["end_time"] - res_time)
                 backfilled.append(i)
         for i in sorted(backfilled, reverse=True):
             queue.pop(i)
@@ -289,6 +300,10 @@ def seps_no_semantic(
     if category_runtime_factors is None:
         category_runtime_factors = {}
     jobs = jobs_df.to_dict("records")
+    for job in jobs:
+        job["is_backfilled"] = False
+        job["reservation_overrun"] = False
+        job["overrun_slip_s"] = 0.0
     state = PartitionedClusterState()
     queue: List[Dict] = []
     events = sorted(jobs, key=lambda j: j["submit_time"])
@@ -310,6 +325,10 @@ def seps_no_semantic(
             adj_end = state.current_time + job["requested_time_s"] * factor
             if adj_end <= res_time and state.can_fit(job):
                 state.allocate(job)
+                job["is_backfilled"] = True
+                if np.isfinite(res_time) and job["end_time"] > res_time:
+                    job["reservation_overrun"] = True
+                    job["overrun_slip_s"] = float(job["end_time"] - res_time)
                 backfilled.append(i)
         for i in reversed(backfilled):
             queue.pop(i)

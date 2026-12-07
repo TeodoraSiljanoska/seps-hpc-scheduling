@@ -1,0 +1,128 @@
+=================================================================
+SEPS Experiment [temporal_split] — 3000 train + 3000 eval jobs x 24 seeds
+=================================================================
+
+--- Seed 42 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.2969, Transformer=0.2252
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.754 | Overruns: 88/2303 (3.8%, mean slip 88.3s)
+
+--- Seed 123 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3471, Transformer=0.1819
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.749 | Overruns: 86/2305 (3.7%, mean slip 72.3s)
+
+--- Seed 256 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3202, Transformer=0.1810
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.741 | Overruns: 94/2287 (4.1%, mean slip 122.1s)
+
+--- Seed 789 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3638, Transformer=0.2060
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.771 | Overruns: 84/2287 (3.7%, mean slip 83.8s)
+
+--- Seed 1024 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3781, Transformer=0.2451
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.754 | Overruns: 89/2295 (3.9%, mean slip 101.0s)
+
+--- Seed 1009 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.2905, Transformer=0.2066
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.746 | Overruns: 81/2310 (3.5%, mean slip 69.8s)
+
+--- Seed 1013 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3138, Transformer=0.1853
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.743 | Overruns: 86/2308 (3.7%, mean slip 116.3s)
+
+--- Seed 1019 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.2934, Transformer=0.1933
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.736 | Overruns: 69/2303 (3.0%, mean slip 93.0s)
+
+--- Seed 1021 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3083, Transformer=0.2249
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.749 | Overruns: 80/2298 (3.5%, mean slip 64.4s)
+
+--- Seed 1031 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3950, Transformer=0.2046
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.756 | Overruns: 82/2284 (3.6%, mean slip 130.8s)
+
+--- Seed 1033 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3512, Transformer=0.2058
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.751 | Overruns: 78/2295 (3.4%, mean slip 55.6s)
+
+--- Seed 1039 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3449, Transformer=0.2037
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.739 | Overruns: 82/2317 (3.5%, mean slip 107.4s)
+
+--- Seed 1049 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3177, Transformer=0.1508
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.748 | Overruns: 82/2302 (3.6%, mean slip 62.3s)
+
+--- Seed 1051 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3250, Transformer=0.1978
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.756 | Overruns: 83/2297 (3.6%, mean slip 62.9s)
+
+--- Seed 1061 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3402, Transformer=0.2022
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.766 | Overruns: 86/2286 (3.8%, mean slip 61.7s)
+
+--- Seed 1063 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3547, Transformer=0.1889
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.731 | Overruns: 85/2299 (3.7%, mean slip 85.8s)
+
+--- Seed 1069 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3298, Transformer=0.2017
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.734 | Overruns: 74/2304 (3.2%, mean slip 64.4s)
+
+--- Seed 1087 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3783, Transformer=0.2330
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.736 | Overruns: 88/2301 (3.8%, mean slip 121.0s)
+
+--- Seed 1091 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3520, Transformer=0.1761
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.740 | Overruns: 80/2295 (3.5%, mean slip 85.0s)
+
+--- Seed 1093 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3707, Transformer=0.2280
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.760 | Overruns: 84/2293 (3.7%, mean slip 72.4s)
+
+--- Seed 1097 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3576, Transformer=0.1959
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.728 | Overruns: 89/2311 (3.9%, mean slip 72.5s)
+
+--- Seed 1103 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3741, Transformer=0.1802
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.755 | Overruns: 75/2290 (3.3%, mean slip 81.8s)
+
+--- Seed 1109 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.3167, Transformer=0.2087
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.766 | Overruns: 96/2309 (4.2%, mean slip 85.0s)
+
+--- Seed 1117 (device=mps) ---
+  Out-of-sample f_c: {'gpu_workload': 0.565, 'hpc_mpi_large': 0.568, 'hpc_mpi_medium': 0.565, 'hpc_throughput': 0.564, 'memory_intensive': 0.577}
+  Held-out MAE (CPU): LSTM=0.2953, Transformer=0.1928
+  Wait (h): FCFS=0.940, EASY-BF=0.822, SEPS=0.752 | Overruns: 88/2299 (3.8%, mean slip 97.7s)
+
+=================================================================
+SUMMARY [temporal_split]: Wait reduction = 8.93%, Slowdown reduction = -21.55%
+=================================================================
+Saved summary to results/experiment_summary_temporal_split.json

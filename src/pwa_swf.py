@@ -1,13 +1,7 @@
 """
-Load Standard Workload Format (SWF) traces from the Parallel Workloads Archive [1].
-
-Usage:
-    workload = load_pwa_swf("path/to/trace.swf", max_jobs=5000, seed=42)
-
-Jobs without semantic labels receive synthetic categories/partitions derived from
-processor count and hash(job_id), then the same KG pipeline applies.
-
-[1] https://www.cs.huji.ac.il/labs/parallel/workload/swf.html
+Load Standard Workload Format (SWF) traces from the Parallel Workloads Archive.
+Supports chronological train/test slicing (start_job_offset) and controllable
+GPU workload intensity (gpu_share_override) for heterogeneous contention stress tests.
 """
 
 import numpy as np
@@ -17,7 +11,6 @@ from typing import Optional, List
 
 from src.data_generator import PARTITION_CPU_CAPACITY
 
-# Semantic buckets for PWA-derived jobs (PWA traces do not ship job "meaning")
 _SEM_LABELS = [
     ("hpc_mpi_large", "compute", 0.9),
     ("hpc_mpi_medium", "compute", 0.7),
@@ -28,9 +21,8 @@ _SEM_LABELS = [
 
 
 def _det_unit_u64(x: int, salt: int) -> float:
-    """Stable [0,1) pseudo-random from integers (same workload for every experiment seed)."""
     v = (x * 6364136223846793005 + salt) & 0xFFFFFFFFFFFFFFFF
-    return (v >> 11) / 9007199254740992.0  # 2^53
+    return (v >> 11) / 9007199254740992.0
 
 
 def _det_uniform(lo: float, hi: float, jid: int, salt: int) -> float:
@@ -47,24 +39,13 @@ def _det_int(lo: int, hi: int, jid: int, salt: int) -> int:
 def load_pwa_swf(
     path: str,
     max_jobs: Optional[int] = None,
+    start_job_offset: int = 0,
     seed: int = 42,
     submit_time_offset: float = 0.0,
     submit_time_scale: float = 1.0,
     processor_demand_scale: float = 1.0,
+    gpu_share_override: Optional[float] = None,
 ) -> pd.DataFrame:
-    """
-    Parse a minimal SWF subset (first 18 fields per PWA spec).
-    Skips comment lines starting with ';' or '#'.
-
-    submit_time_scale: multiply (submit_time - min_submit) by this factor after sorting.
-    Values in (0, 1) compress the submission timeline (more temporal overlap). This is
-    standard practice when replaying **small-processor historical traces** on a **much larger
-    simulated cluster** so queueing is observable; disclose the factor in the paper.
-
-    processor_demand_scale: multiply SWF processor counts before semantic mapping (then cap).
-    Values >1 emulate mapping a legacy trace onto a **modern core-equivalent** request size
-    so a micro-exascale model is not trivially under-subscribed; disclose in methodology.
-    """
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"SWF trace not found: {path}")
@@ -99,25 +80,24 @@ def load_pwa_swf(
                  "requested_cores"],
     )
     df = df.sort_values("submit_time").reset_index(drop=True)
-    if max_jobs is not None:
-        df = df.head(int(max_jobs)).reset_index(drop=True)
 
+    global_s0 = float(df["submit_time"].iloc[0])
     st_scale = float(submit_time_scale)
     if st_scale <= 0:
         raise ValueError("submit_time_scale must be positive")
     if st_scale != 1.0:
-        s0 = float(df["submit_time"].iloc[0])
-        df = df.copy()
-        df["submit_time"] = s0 + (df["submit_time"] - s0) * st_scale
+        df["submit_time"] = global_s0 + (df["submit_time"] - global_s0) * st_scale
+
+    start_idx = max(0, int(start_job_offset))
+    if max_jobs is not None:
+        df = df.iloc[start_idx : start_idx + int(max_jobs)].reset_index(drop=True)
+    else:
+        df = df.iloc[start_idx:].reset_index(drop=True)
 
     pd_scale = float(processor_demand_scale)
     if pd_scale <= 0:
         raise ValueError("processor_demand_scale must be positive")
 
-    # IMPORTANT: semantic enrichment (GPUs, wall-time inflation) must NOT depend on `seed`.
-    # Otherwise the same SWF produces incomparable workloads across seeds (e.g. saturated vs
-    # idle cluster), invalidating multi-seed statistics. `seed` is kept for API compatibility
-    # only; use training RNGs inside LSTM/TransE for stochasticity.
     _ = seed
     jobs = []
     for _, r in df.iterrows():
@@ -127,11 +107,14 @@ def load_pwa_swf(
         run_s = max(1.0, float(r["actual_runtime_s"]))
         submit = float(r["submit_time"]) + submit_time_offset
 
-        # Route categories from **native** trace width so scaled processor demand does not
-        # send every job into MPI-large/medium buckets (which would strand the GPU pool at 0%).
         route_c = raw_c
         h = (jid * 7919 + 104729) % 1000
-        if route_c >= 128:
+        u_gpu = _det_unit_u64(jid, salt=0x69AA)
+
+        if gpu_share_override is not None and u_gpu < float(gpu_share_override):
+            cat, part, mpi_w = _SEM_LABELS[3]
+            cores = min(cores, 64)
+        elif route_c >= 128:
             cat, part, mpi_w = _SEM_LABELS[0]
         elif route_c >= 32:
             cat, part, mpi_w = _SEM_LABELS[1]
@@ -145,15 +128,16 @@ def load_pwa_swf(
 
         gpus = 0
         if part == "accelerator":
-            hi = min(8, max(1, cores // 8 + 1))
-            gpus = _det_int(1, hi, jid, salt=0x51EE)
+            if gpu_share_override is not None:
+                gpus = _det_int(2, 8, jid, salt=0x51EE)
+            else:
+                hi = min(8, max(1, cores // 8 + 1))
+                gpus = _det_int(1, hi, jid, salt=0x51EE)
 
         overestimate = _det_uniform(1.2, 2.5, jid, salt=0xA5EED)
         requested_time_s = run_s * overestimate
         user = f"pwa_user_{h % 5}"
 
-        # Must not exceed the Slurm partition's CPU pool (e.g. highmem is 256 cores);
-        # otherwise can_fit is permanently false and discrete-event loops never advance.
         part_cap = int(PARTITION_CPU_CAPACITY.get(part, cores))
         cores = max(1, min(int(cores), part_cap))
 

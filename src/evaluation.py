@@ -1,7 +1,5 @@
 """
 Evaluation metrics and visualization for HPC scheduling experiments.
-Computes standard scheduling quality metrics and generates publication-
-quality figures.
 """
 
 import numpy as np
@@ -30,7 +28,7 @@ plt.rcParams.update({
 
 def compute_scheduling_metrics(result_df: pd.DataFrame,
                                 label: str = "") -> Dict:
-    """Compute standard HPC scheduling quality metrics."""
+    """Compute standard HPC scheduling quality metrics plus overrun stats."""
     if result_df.empty:
         return {"label": label}
 
@@ -47,6 +45,18 @@ def compute_scheduling_metrics(result_df: pd.DataFrame,
                       * result_df["actual_runtime_s"]).sum() / 3600
     total_gpu_hours = TOTAL_GPUS * makespan / 3600
 
+    bf_count = (int(result_df["is_backfilled"].sum())
+                if "is_backfilled" in result_df.columns else 0)
+    ov_count = (int(result_df["reservation_overrun"].sum())
+                if "reservation_overrun" in result_df.columns else 0)
+    ov_rate = float(100.0 * ov_count / max(1, bf_count)) if bf_count > 0 else 0.0
+    mean_slip = (
+        float(result_df.loc[result_df["reservation_overrun"], "overrun_slip_s"].mean())
+        if ("reservation_overrun" in result_df.columns
+            and result_df["reservation_overrun"].any())
+        else 0.0
+    )
+
     return {
         "label": label,
         "num_jobs": len(result_df),
@@ -62,17 +72,15 @@ def compute_scheduling_metrics(result_df: pd.DataFrame,
         "gpu_utilization": gpu_hours_used / total_gpu_hours
                            if total_gpu_hours > 0 else 0,
         "mean_network_contention": compute_mean_network_contention(result_df),
-        # Honest alias (same formula): not measured fabric contention.
         "mpi_communication_pressure": compute_mean_network_contention(result_df),
+        "backfilled_jobs": bf_count,
+        "overrun_jobs": ov_count,
+        "overrun_rate_pct": ov_rate,
+        "mean_overrun_slip_s": mean_slip,
     }
 
 
 def compute_mean_network_contention(result_df: pd.DataFrame) -> float:
-    """
-    Simulator-only MPI *communication pressure* index (not InfiniBand counters):
-    time average of sum_running(cores × mpi_network_weight) / TOTAL_CPU_CORES.
-    Use this as an exploratory proxy only.
-    """
     if result_df.empty:
         return 0.0
     jobs = result_df.to_dict("records")
@@ -85,7 +93,6 @@ def compute_mean_network_contention(result_df: pd.DataFrame) -> float:
     if t1 <= t0:
         return 0.0
     times = sorted(set([t0, t1] + events))
-    max_w = 1.0
     integral = 0.0
     for i in range(len(times) - 1):
         ta, tb = times[i], times[i + 1]
@@ -97,12 +104,11 @@ def compute_mean_network_contention(result_df: pd.DataFrame) -> float:
             for jj in jobs
             if jj["start_time"] <= mid < jj["end_time"]
         )
-        integral += (tb - ta) * (c / (TOTAL_CPU_CORES * max_w))
+        integral += (tb - ta) * (c / TOTAL_CPU_CORES)
     return float(integral / (t1 - t0))
 
 
 def comparison_table(metrics_list: List[Dict]) -> pd.DataFrame:
-    """Create a comparison table from multiple scheduler results."""
     df = pd.DataFrame(metrics_list)
     df = df.set_index("label")
     display_cols = [
@@ -113,19 +119,14 @@ def comparison_table(metrics_list: List[Dict]) -> pd.DataFrame:
     return df[[c for c in display_cols if c in df.columns]]
 
 
-# -----------------------------------------------------------------------
-# Visualization
-# -----------------------------------------------------------------------
 def plot_wait_time_comparison(results: Dict[str, pd.DataFrame],
                                filename: str = "wait_time_comparison.pdf"):
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
-
     labels = list(results.keys())
     wait_data = [r["wait_time"].values / 3600 for r in results.values()]
 
     ax = axes[0]
-    bp = ax.boxplot(wait_data, tick_labels=labels, patch_artist=True,
-                    showfliers=False)
+    bp = ax.boxplot(wait_data, tick_labels=labels, patch_artist=True, showfliers=False)
     colors = ["#4C72B0", "#DD8452", "#55A868"]
     for patch, color in zip(bp["boxes"], colors):
         patch.set_facecolor(color)
@@ -140,8 +141,7 @@ def plot_wait_time_comparison(results: Dict[str, pd.DataFrame],
     x = np.arange(len(labels))
     w = 0.35
     ax.bar(x - w/2, means, w, label="Mean", color=colors, alpha=0.8)
-    ax.bar(x + w/2, medians, w, label="Median", color=colors, alpha=0.5,
-           hatch="//")
+    ax.bar(x + w/2, medians, w, label="Median", color=colors, alpha=0.5, hatch="//")
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylabel("Wait Time (hours)")
@@ -227,16 +227,13 @@ def plot_forecast_vs_actual(predictions: np.ndarray, ground_truth: np.ndarray,
         feature_names = [f"Feature {i}" for i in range(n_features)]
 
     n_samples = min(200, len(predictions))
-    fig, axes = plt.subplots(n_features, 1, figsize=(12, 3 * n_features),
-                              sharex=True)
+    fig, axes = plt.subplots(n_features, 1, figsize=(12, 3 * n_features), sharex=True)
     if n_features == 1:
         axes = [axes]
 
     for i, (ax, name) in enumerate(zip(axes, feature_names)):
-        ax.plot(ground_truth[:n_samples, 0, i], label="Actual",
-                color="#4C72B0", alpha=0.8)
-        ax.plot(predictions[:n_samples, 0, i], label="Predicted",
-                color="#DD8452", alpha=0.8, linestyle="--")
+        ax.plot(ground_truth[:n_samples, 0, i], label="Actual", color="#4C72B0", alpha=0.8)
+        ax.plot(predictions[:n_samples, 0, i], label="Predicted", color="#DD8452", alpha=0.8, linestyle="--")
         ax.set_ylabel(name)
         ax.legend(loc="upper right")
         ax.grid(alpha=0.3)

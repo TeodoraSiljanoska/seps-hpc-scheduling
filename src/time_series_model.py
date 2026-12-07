@@ -1,7 +1,7 @@
 """
 Time-series forecasting models for HPC system metrics prediction.
 Implements LSTM-based and lightweight Transformer-based architectures
-for multi-variate system load forecasting.
+with leakage-free normalization and causal step-by-step inference.
 """
 
 import torch
@@ -30,15 +30,7 @@ class TimeSeriesDataset(Dataset):
         return x, y
 
 
-# -----------------------------------------------------------------------
-# LSTM Forecaster
-# -----------------------------------------------------------------------
 class LSTMForecaster(nn.Module):
-    """
-    Multi-layer LSTM for multivariate time-series forecasting.
-    Supports optional semantic embedding concatenation.
-    """
-
     def __init__(
         self,
         input_dim: int = 5,
@@ -72,9 +64,6 @@ class LSTMForecaster(nn.Module):
         return out.view(-1, self.horizon, self.output_dim)
 
 
-# -----------------------------------------------------------------------
-# Positional Encoding for Transformer
-# -----------------------------------------------------------------------
 class PositionalEncoding(nn.Module):
     def __init__(self, d_model: int, max_len: int = 512):
         super().__init__()
@@ -90,15 +79,7 @@ class PositionalEncoding(nn.Module):
         return x + self.pe[:, :x.size(1)]
 
 
-# -----------------------------------------------------------------------
-# Transformer Forecaster
-# -----------------------------------------------------------------------
 class TransformerForecaster(nn.Module):
-    """
-    Encoder-only Transformer for time-series forecasting.
-    Uses multi-head self-attention to capture long-range dependencies.
-    """
-
     def __init__(
         self,
         input_dim: int = 5,
@@ -136,9 +117,6 @@ class TransformerForecaster(nn.Module):
         return out.view(-1, self.horizon, self.output_dim)
 
 
-# -----------------------------------------------------------------------
-# Training utilities
-# -----------------------------------------------------------------------
 def prepare_data(
     metrics_df: pd.DataFrame,
     feature_cols: list = None,
@@ -147,19 +125,18 @@ def prepare_data(
     train_ratio: float = 0.7,
     val_ratio: float = 0.15,
 ) -> Tuple[DataLoader, DataLoader, DataLoader, np.ndarray, np.ndarray]:
-    """Normalize, split, and create DataLoaders."""
     if feature_cols is None:
         feature_cols = ["cpu_utilization", "gpu_utilization",
                         "memory_utilization", "power_kw", "temperature_c"]
     data = metrics_df[feature_cols].values.astype(np.float32)
 
-    mu = data.mean(axis=0)
-    sigma = data.std(axis=0) + 1e-8
-    data_norm = (data - mu) / sigma
-
-    n = len(data_norm)
+    n = len(data)
     n_train = int(n * train_ratio)
     n_val = int(n * (train_ratio + val_ratio))
+
+    mu = data[:n_train].mean(axis=0)
+    sigma = data[:n_train].std(axis=0) + 1e-8
+    data_norm = (data - mu) / sigma
 
     train_ds = TimeSeriesDataset(data_norm[:n_train], window, horizon)
     val_ds = TimeSeriesDataset(data_norm[n_train:n_val], window, horizon)
@@ -180,7 +157,6 @@ def train_model(
     lr: float = 1e-3,
     device: str = "cpu",
 ) -> dict:
-    """Train with early stopping, return history."""
     model = model.to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
@@ -239,7 +215,6 @@ def evaluate_model(
     sigma: np.ndarray,
     device: str = "cpu",
 ) -> dict:
-    """Compute MAE and RMSE on test set in original scale."""
     model.eval()
     all_pred, all_true = [], []
     with torch.no_grad():
@@ -256,3 +231,45 @@ def evaluate_model(
     rmse = np.sqrt(np.mean((preds - trues) ** 2, axis=(0, 1)))
 
     return {"mae": mae, "rmse": rmse, "predictions": preds, "ground_truth": trues}
+
+
+def build_causal_forecast_series(
+    eval_metrics_df: pd.DataFrame,
+    feature_cols: list,
+    mode: str = "lstm",
+    model: Optional[nn.Module] = None,
+    mu: Optional[np.ndarray] = None,
+    sigma: Optional[np.ndarray] = None,
+    window: int = 24,
+    device: str = "cpu",
+) -> dict:
+    timestamps = eval_metrics_df["timestamp"].values.astype(np.float64)
+    raw = eval_metrics_df[feature_cols].values.astype(np.float32)
+    n = len(raw)
+
+    if mode == "none" or n == 0:
+        return {}
+
+    if mode == "persistence":
+        preds = raw.copy()
+    elif mode in ("lstm", "transformer"):
+        assert model is not None and mu is not None and sigma is not None
+        model.eval()
+        norm = (raw - mu) / sigma
+        preds = raw.copy()
+        if n > window:
+            windows = np.stack([norm[i - window : i] for i in range(window, n)], axis=0)
+            with torch.no_grad():
+                xb = torch.FloatTensor(windows).to(device)
+                out = model(xb).cpu().numpy()[:, 0, :]
+            preds[window:] = out * sigma + mu
+    else:
+        raise ValueError(f"Unknown forecast mode: {mode}")
+
+    return {
+        "timestamps": timestamps,
+        "cpu_util": np.clip(preds[:, 0], 0.0, 1.0),
+        "gpu_util": np.clip(preds[:, 1], 0.0, 1.0),
+        "power_kw": np.maximum(0.0, preds[:, 3]),
+        "temperature_c": preds[:, 4],
+    }

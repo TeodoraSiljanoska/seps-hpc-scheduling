@@ -1,0 +1,499 @@
+{
+  "tag": "gpu_stress",
+  "temporal_split": "train[0:3000] -> eval[3000:6000]",
+  "gpu_share_override": 0.45,
+  "num_jobs": 3000,
+  "num_seeds": 5,
+  "seeds": [
+    42,
+    123,
+    256,
+    789,
+    1024
+  ],
+  "aggregated": {
+    "fcfs": {
+      "avg_wait_time_s": {
+        "mean": 2545.1938499999997,
+        "std": 0.0
+      },
+      "median_wait_time_s": {
+        "mean": 144.4499999999971,
+        "std": 0.0
+      },
+      "p95_wait_time_s": {
+        "mean": 10765.938750000001,
+        "std": 0.0
+      },
+      "avg_slowdown": {
+        "mean": 81.4637535182361,
+        "std": 0.0
+      },
+      "cpu_utilization": {
+        "mean": 0.41350522586787886,
+        "std": 0.0
+      },
+      "gpu_utilization": {
+        "mean": 0.26286356189190624,
+        "std": 0.0
+      },
+      "makespan_h": {
+        "mean": 17.4814375,
+        "std": 0.0
+      },
+      "mean_network_contention": {
+        "mean": 0.23385763499632609,
+        "std": 2.7755575615628914e-17
+      },
+      "backfilled_jobs": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "overrun_jobs": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "overrun_rate_pct": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "mean_overrun_slip_s": {
+        "mean": 0.0,
+        "std": 0.0
+      }
+    },
+    "backfill": {
+      "avg_wait_time_s": {
+        "mean": 3358.1719833333323,
+        "std": 0.0
+      },
+      "median_wait_time_s": {
+        "mean": 1225.125,
+        "std": 0.0
+      },
+      "p95_wait_time_s": {
+        "mean": 10400.583750000003,
+        "std": 0.0
+      },
+      "avg_slowdown": {
+        "mean": 69.19992509854816,
+        "std": 0.0
+      },
+      "cpu_utilization": {
+        "mean": 0.3546556704609311,
+        "std": 0.0
+      },
+      "gpu_utilization": {
+        "mean": 0.22545314291217586,
+        "std": 0.0
+      },
+      "makespan_h": {
+        "mean": 20.382208333333327,
+        "std": 0.0
+      },
+      "mean_network_contention": {
+        "mean": 0.20057530387422368,
+        "std": 0.0
+      },
+      "backfilled_jobs": {
+        "mean": 1184.0,
+        "std": 0.0
+      },
+      "overrun_jobs": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "overrun_rate_pct": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "mean_overrun_slip_s": {
+        "mean": 0.0,
+        "std": 0.0
+      }
+    },
+    "seps": {
+      "avg_wait_time_s": {
+        "mean": 3256.3453566666667,
+        "std": 82.00567830264148
+      },
+      "median_wait_time_s": {
+        "mean": 763.2025000000001,
+        "std": 13.635185183928094
+      },
+      "p95_wait_time_s": {
+        "mean": 10840.025749999997,
+        "std": 27.854066855218587
+      },
+      "avg_slowdown": {
+        "mean": 74.58719811135045,
+        "std": 0.9747892242692058
+      },
+      "cpu_utilization": {
+        "mean": 0.35795947830246566,
+        "std": 0.0013258240968347498
+      },
+      "gpu_utilization": {
+        "mean": 0.22755335989301195,
+        "std": 0.0008428208949587823
+      },
+      "makespan_h": {
+        "mean": 20.19436527777778,
+        "std": 0.07444256366819821
+      },
+      "mean_network_contention": {
+        "mean": 0.20244377043757136,
+        "std": 0.0007498190308385182
+      },
+      "backfilled_jobs": {
+        "mean": 1125.0,
+        "std": 92.92147222251701
+      },
+      "overrun_jobs": {
+        "mean": 45.6,
+        "std": 4.5431266766402185
+      },
+      "overrun_rate_pct": {
+        "mean": 4.079460647848862,
+        "std": 0.5259992727984485
+      },
+      "mean_overrun_slip_s": {
+        "mean": 11.377787618565701,
+        "std": 5.713460922876081
+      }
+    }
+  },
+  "improvements": {
+    "wait_time_reduction_vs_backfill_pct": 3.03,
+    "slowdown_reduction_vs_backfill_pct": -7.79
+  },
+  "primary_seed": {
+    "fcfs": {
+      "label": "FCFS",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 2545.1938499999997,
+      "median_wait_time_s": 144.4499999999971,
+      "p95_wait_time_s": 10765.938750000001,
+      "max_wait_time_s": 13132.774999999994,
+      "avg_slowdown": 81.4637535182361,
+      "median_slowdown": 1.7898688231185638,
+      "makespan_h": 17.4814375,
+      "cpu_utilization": 0.41350522586787886,
+      "gpu_utilization": 0.26286356189190624,
+      "mean_network_contention": 0.23385763499632606,
+      "mpi_communication_pressure": 0.23385763499632606,
+      "backfilled_jobs": 0,
+      "overrun_jobs": 0,
+      "overrun_rate_pct": 0.0,
+      "mean_overrun_slip_s": 0.0
+    },
+    "backfill": {
+      "label": "Backfill",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 3358.1719833333323,
+      "median_wait_time_s": 1225.125,
+      "p95_wait_time_s": 10400.583750000003,
+      "max_wait_time_s": 17395.92499999999,
+      "avg_slowdown": 69.19992509854816,
+      "median_slowdown": 7.7463252234550755,
+      "makespan_h": 20.382208333333327,
+      "cpu_utilization": 0.3546556704609311,
+      "gpu_utilization": 0.22545314291217586,
+      "mean_network_contention": 0.20057530387422368,
+      "mpi_communication_pressure": 0.20057530387422368,
+      "backfilled_jobs": 1184,
+      "overrun_jobs": 0,
+      "overrun_rate_pct": 0.0,
+      "mean_overrun_slip_s": 0.0
+    },
+    "seps": {
+      "label": "SEPS",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 3094.1852666666664,
+      "median_wait_time_s": 738.2249999999985,
+      "p95_wait_time_s": 10790.648749999998,
+      "max_wait_time_s": 17410.574999999997,
+      "avg_slowdown": 72.7662111321264,
+      "median_slowdown": 4.413851366685737,
+      "makespan_h": 20.05016666666667,
+      "cpu_utilization": 0.3605289612854111,
+      "gpu_utilization": 0.2291867695982946,
+      "mean_network_contention": 0.203896940013104,
+      "mpi_communication_pressure": 0.203896940013104,
+      "backfilled_jobs": 1310,
+      "overrun_jobs": 45,
+      "overrun_rate_pct": 3.435114503816794,
+      "mean_overrun_slip_s": 19.430555555555557
+    }
+  },
+  "ablation": {
+    "backfill_standard": {
+      "label": "Backfill",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 3358.1719833333323,
+      "median_wait_time_s": 1225.125,
+      "p95_wait_time_s": 10400.583750000003,
+      "max_wait_time_s": 17395.92499999999,
+      "avg_slowdown": 69.19992509854816,
+      "median_slowdown": 7.7463252234550755,
+      "makespan_h": 20.382208333333327,
+      "cpu_utilization": 0.3546556704609311,
+      "gpu_utilization": 0.22545314291217586,
+      "mean_network_contention": 0.20057530387422368,
+      "mpi_communication_pressure": 0.20057530387422368,
+      "backfilled_jobs": 1184,
+      "overrun_jobs": 0,
+      "overrun_rate_pct": 0.0,
+      "mean_overrun_slip_s": 0.0
+    },
+    "rt_adjust_only": {
+      "label": "RT-Adjust-Only",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 3433.344575,
+      "median_wait_time_s": 805.0750000000007,
+      "p95_wait_time_s": 10833.077500000007,
+      "max_wait_time_s": 13077.399999999994,
+      "avg_slowdown": 81.19254631853136,
+      "median_slowdown": 4.903298021503401,
+      "makespan_h": 20.259333333333334,
+      "cpu_utilization": 0.3568066946230235,
+      "gpu_utilization": 0.2268205400757218,
+      "mean_network_contention": 0.20179181431205703,
+      "mpi_communication_pressure": 0.20179181431205703,
+      "backfilled_jobs": 1073,
+      "overrun_jobs": 42,
+      "overrun_rate_pct": 3.91425908667288,
+      "mean_overrun_slip_s": 9.860119047618529
+    },
+    "onehot_rt_lstm": {
+      "label": "OneHot+RT+LSTM",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 3283.329933333333,
+      "median_wait_time_s": 759.8624999999993,
+      "p95_wait_time_s": 10871.35125000001,
+      "max_wait_time_s": 13389.75,
+      "avg_slowdown": 74.56177631376485,
+      "median_slowdown": 4.7418031609194795,
+      "makespan_h": 20.193930555555553,
+      "cpu_utilization": 0.35796229674287106,
+      "gpu_utilization": 0.22755515156392106,
+      "mean_network_contention": 0.2024453644048696,
+      "mpi_communication_pressure": 0.2024453644048696,
+      "backfilled_jobs": 1061,
+      "overrun_jobs": 45,
+      "overrun_rate_pct": 4.2412818096135725,
+      "mean_overrun_slip_s": 12.130555555555231
+    },
+    "transe_rt_no_telemetry": {
+      "label": "TransE+RT (No Telemetry)",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 3086.9951416666663,
+      "median_wait_time_s": 734.8250000000007,
+      "p95_wait_time_s": 10842.591249999981,
+      "max_wait_time_s": 17410.574999999997,
+      "avg_slowdown": 72.45634181782242,
+      "median_slowdown": 4.471038478598354,
+      "makespan_h": 19.925444444444445,
+      "cpu_utilization": 0.36278567246454485,
+      "gpu_utilization": 0.23062135156146893,
+      "mean_network_contention": 0.2051732216806798,
+      "mpi_communication_pressure": 0.2051732216806798,
+      "backfilled_jobs": 1310,
+      "overrun_jobs": 45,
+      "overrun_rate_pct": 3.435114503816794,
+      "mean_overrun_slip_s": 18.698888888888824
+    },
+    "transe_rt_persistence": {
+      "label": "TransE+RT+Persistence",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 3091.7551749999993,
+      "median_wait_time_s": 723.0499999999993,
+      "p95_wait_time_s": 10805.917499999963,
+      "max_wait_time_s": 17410.574999999997,
+      "avg_slowdown": 72.860816554067,
+      "median_slowdown": 4.401581746122256,
+      "makespan_h": 19.925444444444445,
+      "cpu_utilization": 0.36278567246454485,
+      "gpu_utilization": 0.23062135156146893,
+      "mean_network_contention": 0.2051732216806798,
+      "mpi_communication_pressure": 0.2051732216806798,
+      "backfilled_jobs": 1311,
+      "overrun_jobs": 44,
+      "overrun_rate_pct": 3.356216628527841,
+      "mean_overrun_slip_s": 18.915340909090613
+    },
+    "seps_lstm": {
+      "label": "SEPS",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 3094.1852666666664,
+      "median_wait_time_s": 738.2249999999985,
+      "p95_wait_time_s": 10790.648749999998,
+      "max_wait_time_s": 17410.574999999997,
+      "avg_slowdown": 72.7662111321264,
+      "median_slowdown": 4.413851366685737,
+      "makespan_h": 20.05016666666667,
+      "cpu_utilization": 0.3605289612854111,
+      "gpu_utilization": 0.2291867695982946,
+      "mean_network_contention": 0.203896940013104,
+      "mpi_communication_pressure": 0.203896940013104,
+      "backfilled_jobs": 1310,
+      "overrun_jobs": 45,
+      "overrun_rate_pct": 3.435114503816794,
+      "mean_overrun_slip_s": 19.430555555555557
+    },
+    "seps_transformer": {
+      "label": "TransE+RT+Transformer",
+      "num_jobs": 3000,
+      "avg_wait_time_s": 3093.564033333333,
+      "median_wait_time_s": 731.8624999999993,
+      "p95_wait_time_s": 10797.153749999963,
+      "max_wait_time_s": 17410.574999999997,
+      "avg_slowdown": 72.79729742526712,
+      "median_slowdown": 4.434622302158036,
+      "makespan_h": 19.925444444444445,
+      "cpu_utilization": 0.36278567246454485,
+      "gpu_utilization": 0.23062135156146893,
+      "mean_network_contention": 0.20517322168067947,
+      "mpi_communication_pressure": 0.20517322168067947,
+      "backfilled_jobs": 1309,
+      "overrun_jobs": 44,
+      "overrun_rate_pct": 3.361344537815126,
+      "mean_overrun_slip_s": 18.211931818181753
+    }
+  },
+  "runtime_factors_train": {
+    "gpu_workload": 0.6576448523576054,
+    "hpc_mpi_large": 0.48538020380488384,
+    "hpc_mpi_medium": 0.46736494358377506,
+    "hpc_throughput": 0.4721898665061744,
+    "memory_intensive": 0.4676097823782257
+  },
+  "forecasting": {
+    "lstm_mae_per_seed": [
+      [
+        0.26417964696884155,
+        0.29982253909111023,
+        0.1295633614063263,
+        50.48953628540039,
+        10.651493072509766
+      ],
+      [
+        0.29673856496810913,
+        0.3124867081642151,
+        0.1454891711473465,
+        52.60980987548828,
+        10.036547660827637
+      ],
+      [
+        0.27065786719322205,
+        0.2576283812522888,
+        0.13093465566635132,
+        44.47804641723633,
+        8.903608322143555
+      ],
+      [
+        0.3262742757797241,
+        0.29881224036216736,
+        0.15723268687725067,
+        49.7692985534668,
+        10.85846996307373
+      ],
+      [
+        0.32419055700302124,
+        0.31507816910743713,
+        0.1350734531879425,
+        55.832176208496094,
+        10.632637023925781
+      ]
+    ],
+    "transformer_mae_per_seed": [
+      [
+        0.20665670931339264,
+        0.15343305468559265,
+        0.08852661401033401,
+        28.134347915649414,
+        7.654742240905762
+      ],
+      [
+        0.17670252919197083,
+        0.20883981883525848,
+        0.09338797628879547,
+        32.75807189941406,
+        5.969502925872803
+      ],
+      [
+        0.17549937963485718,
+        0.17076881229877472,
+        0.09097287058830261,
+        33.012969970703125,
+        5.4550957679748535
+      ],
+      [
+        0.19659583270549774,
+        0.16086705029010773,
+        0.09792615473270416,
+        27.012529373168945,
+        6.490061283111572
+      ],
+      [
+        0.2186599224805832,
+        0.19027632474899292,
+        0.0868447870016098,
+        34.65104293823242,
+        5.924152851104736
+      ]
+    ]
+  },
+  "per_seed": [
+    {
+      "seed": 42,
+      "fcfs_wait_h": 0.7069982916666666,
+      "backfill_wait_h": 0.9328255509259257,
+      "seps_wait_h": 0.8594959074074073,
+      "backfill_sd": 69.19992509854816,
+      "seps_sd": 72.7662111321264,
+      "overrun_rate_pct": 3.435114503816794,
+      "mean_overrun_slip_s": 19.430555555555557
+    },
+    {
+      "seed": 123,
+      "fcfs_wait_h": 0.7069982916666666,
+      "backfill_wait_h": 0.9328255509259257,
+      "seps_wait_h": 0.9114304722222223,
+      "backfill_sd": 69.19992509854816,
+      "seps_sd": 74.84849089195019,
+      "overrun_rate_pct": 4.021937842778794,
+      "mean_overrun_slip_s": 6.948295454545587
+    },
+    {
+      "seed": 256,
+      "fcfs_wait_h": 0.7069982916666666,
+      "backfill_wait_h": 0.9328255509259257,
+      "seps_wait_h": 0.9125857060185186,
+      "backfill_sd": 69.19992509854816,
+      "seps_sd": 74.678847110749,
+      "overrun_rate_pct": 4.902867715078631,
+      "mean_overrun_slip_s": 5.875471698113647
+    },
+    {
+      "seed": 789,
+      "fcfs_wait_h": 0.7069982916666666,
+      "backfill_wait_h": 0.9328255509259257,
+      "seps_wait_h": 0.9196750069444444,
+      "backfill_sd": 69.19992509854816,
+      "seps_sd": 75.69593711738563,
+      "overrun_rate_pct": 4.392523364485982,
+      "mean_overrun_slip_s": 17.14999999999867
+    },
+    {
+      "seed": 1024,
+      "fcfs_wait_h": 0.7069982916666666,
+      "backfill_wait_h": 0.9328255509259257,
+      "seps_wait_h": 0.9195147916666665,
+      "backfill_sd": 69.19992509854816,
+      "seps_sd": 74.94650430454102,
+      "overrun_rate_pct": 3.6448598130841123,
+      "mean_overrun_slip_s": 7.484615384615049
+    }
+  ]
+}

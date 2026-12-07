@@ -1,18 +1,18 @@
 # SEPS: Semantically-Enriched Predictive Scheduler for heterogeneous HPC systems
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23186340.svg)](https://doi.org/10.5281/zenodo.23186340)
+<!-- DOI_BADGE -->
 
-This repository contains the discrete-event simulator, the workload trace and the results for the article
+This repository contains the discrete-event simulator, the workload trace and the results for the revised article
 
-> T. Siljanoska Taskovska and P. Mitrevski, *Semantically-Enriched Predictive Scheduling for Heterogeneous HPC Systems: Integrating Knowledge Graph Embeddings with Temporal Prediction* (submitted).
+> T. Siljanoska Taskovska and P. Mitrevski, *Semantically-Enriched Predictive Scheduling for Heterogeneous HPC Systems: Integrating Knowledge Graph Embeddings with Temporal Prediction* (Baltic Journal of Modern Computing, revised).
 
 SEPS extends EASY backfilling with three components:
 
-1. **Category-specific runtime adjustment.** A factor f_c = E[actual runtime / requested wall-time | category c] shortens the user-requested wall-time when a candidate is checked against the head-of-queue reservation.
-2. **Knowledge-graph complementarity.** TransE embeddings (d = 32) of a job's category, partition and user profile are concatenated into a 96-dimensional vector. Candidates are ranked by (1 − cos θ)/2 against the mean embedding of the running jobs.
-3. **Telemetry forecasting.** A two-layer LSTM predicts CPU/GPU/memory utilisation, power and temperature 6 steps (30 min) ahead from a 24-step window. A Transformer is trained under the same protocol as a reference. The forecast is used as a soft signal when ranking backfill candidates.
+1. **Out-of-sample category-specific runtime adjustment.** A factor \(f_c = \mathbb{E}[\text{actual runtime} / \text{requested walltime} \mid \text{category } c]\), estimated strictly on a separate historical training window (`jobs[0:3000]`), calibrates user-requested walltimes when checking backfill candidates against the head-of-queue reservation.
+2. **Knowledge-graph complementarity.** TransE embeddings (d = 32) of a job's category, partition and user profile are concatenated into a 96-dimensional vector. Candidates are ranked by normalized cosine distance \((1 - \cos \theta)/2\) against the centroid embedding of currently running jobs.
+3. **Causal telemetry forecasting.** A two-layer LSTM predicts CPU/GPU/memory utilisation, power and temperature 6 steps (30 min) ahead from a 24-step window using strictly causal step-by-step inference. A Transformer and a naive persistence forecast (\(x_{t+1} = x_t\)) are evaluated under the same protocol as reference baselines.
 
-The EASY reservation of the head job is never violated. SEPS changes only which of the admissible candidates start first.
+Jobs are never terminated at their adjusted runtime estimate; every job executes to its true completion (bounded by its user-requested termination walltime). When a backfilled job's actual runtime exceeds the FCFS head reservation boundary (\(t_{\text{res}}\)), SEPS permits a bounded reservation slip rather than killing active work.
 
 ## Simulated cluster
 
@@ -25,25 +25,20 @@ The EASY reservation of the head job is never violated. SEPS changes only which 
 
 Source: `CLUSTER_CONFIG` in `src/data_generator.py`.
 
-- CPU cores are allocated from the pool of the job's partition.
-- GPUs are accounted as one cluster-wide pool of 192 units, analogous to GRES:gpu.
-- In the trace-driven experiments only accelerator-partition jobs request GPUs: at most 8 GPUs and 64 cores per job, i.e. one accelerator node.
-- Resources are modelled per partition, not per node, so node-level fragmentation is not represented.
-
 ## Repository layout
 
-```
+```text
 src/
   data_generator.py       cluster topology, job categories, synthetic telemetry
-  pwa_swf.py              SWF trace loader and semantic mapping
+  pwa_swf.py              SWF trace loader, chronological slicing, GPU stress override
   semantic_enrichment.py  knowledge graph + TransE embeddings
-  time_series_model.py    LSTM and Transformer forecasters
-  scheduler.py            FCFS, EASY backfill, SEPS and ablation variants
-  evaluation.py           metrics (waiting time, bounded slowdown, utilisation, MPI proxy)
-  main.py                 multi-seed experiment driver
-generate_figures.py       figures from results/experiment_summary.json
+  time_series_model.py    LSTM, Transformer, and causal step-by-step forecast builders
+  scheduler.py            FCFS, EASY backfill, SEPS, overrun tracking, and 7 ablation variants
+  evaluation.py           metrics (waiting time, slowdown, utilization, MPI proxy, overrun rate)
+  main.py                 chronological split & multi-seed experiment driver
+generate_figures.py       publication figures from results/experiment_summary.json
 data/traces/              NASA Ames iPSC/860 trace (Parallel Workloads Archive)
-results/                  reproduction run (this repository) and paper_run/ (run reported in the paper)
+results/                  experiment_summary_temporal_split.json, experiment_summary_gpu_stress.json, figures/
 docker/                   optional single-container Slurm configuration
 ```
 
@@ -57,74 +52,79 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-`requirements-lock.txt` pins the exact versions used for the reproduction run (Python 3.12.10, CPU-only PyTorch 2.5.1).
-
 ## Reproducing the results
 
 ```bash
-python -m src.main --jobs 3000 --use-default-trace    # 24 seeds; writes results/
-python generate_figures.py                            # PNG figures in results/figures/
+# 1. Primary 24-seed chronological train[0:3000] -> eval[3000:6000] evaluation + 7-way ablation
+python -m src.main --use-default-trace --jobs 3000 --output-tag temporal_split
+
+# 2. High-GPU-contention stress test (45% GPU workload share, 5 seeds)
+python -m src.main --use-default-trace --jobs 3000 --gpu-share 0.45 --quick --output-tag gpu_stress
+
+# 3. Regenerate publication PNG figures in results/figures/
+python generate_figures.py
 ```
 
-The run uses the first 3,000 jobs of the trace. Submission times are compressed by 0.025 and processor requests are scaled by 56 (capped at 512 cores per job and at the partition capacity). Seeds: 42, 123, 256, 789, 1024, 1009, 1013, … (`DEFAULT_SEEDS_24` in `src/main.py`). The ablation runs on the first seed. The full run takes about 21 minutes on a 4-core laptop CPU.
+The primary run trains $f_c$, TransE, normalization statistics $(\mu, \sigma)$, and sequence forecasters strictly on `jobs[0:3000]` and evaluates scheduling policies on the unseen slice `jobs[3000:6000]`. Submission times are compressed by `0.025` and processor requests are scaled by `56` (capped at 512 cores and partition capacity).
 
-Use `--quick` for a 5-seed development run. Use `--swf <file>` to run any other SWF trace; its semantic fields are synthesised in the same way.
+## Results (Chronological Out-of-Sample Split, 24 Seeds)
 
-## Results
+All numbers below are evaluated out-of-sample on `jobs[3000:6000]` across 24 seeds. FCFS and EASY backfill are deterministic; SEPS variance reflects neural network and embedding initialization.
 
-All numbers are for 3,000 jobs and 24 seeds. FCFS and EASY backfill are deterministic, so they are identical in both runs. Only SEPS varies with the seed, through model training.
-
-| Metric | FCFS | EASY BF | SEPS, paper run | SEPS, reproduction |
+| Metric | FCFS | EASY BF | SEPS (24 seeds) | Δ vs. EASY BF |
 |---|---:|---:|---:|---:|
-| Average waiting time (h) | 0.642 | 0.471 | 0.359 ± 0.009 | 0.358 ± 0.009 |
-| Median waiting time (h) | 0.110 | 0.061 | 0.004 ± 0.001 | 0.004 ± 0.001 |
-| 95th percentile of waiting time (h), primary seed | 2.03 | 1.92 | 1.82 | 1.82 |
-| Average bounded slowdown | 41.45 | 20.08 | 14.79 ± 0.82 | 14.79 ± 1.02 |
-| CPU utilization (%) | 51.67 | 42.29 | 42.81 ± 0.05 | 42.79 ± 0.08 |
-| GPU utilization (%) | 4.27 | 3.50 | 3.5 | 3.54 ± 0.01 |
-| Makespan (h) | 21.23 | 25.94 | 25.62 ± 0.03 | 25.63 ± 0.05 |
-| MPI pressure index | 0.3013 | 0.2466 | 0.2496 ± 0.0003 | 0.2495 ± 0.0004 |
-| Waiting-time reduction vs EASY BF | | | 23.9% | 24.1% |
-| Paired t-test on per-seed reductions | | | t(23) = 58.48, 95% CI [0.108, 0.116] h | t(23) = 57.56, 95% CI [0.109, 0.118] h |
-| Per-seed reduction (h), SEPS better in 24/24 seeds | | | 0.096 to 0.135 | 0.095 to 0.138 |
+| Average waiting time (h) | 0.940 | 0.822 | 0.748 ± 0.011 | **-8.93%** |
+| Median waiting time (h) | 0.446 | 0.183 | 0.062 ± 0.005 | **-66.1%** |
+| 95th percentile waiting time (h) | 3.71 | 4.10 | 3.68 | **-10.4%** |
+| Average bounded slowdown | 86.92 | 32.35 | 39.32 ± 0.89 | +21.5% |
+| Median bounded slowdown, primary seed | 9.33 | 4.70 | 3.12 | **-33.6%** |
+| Makespan (h) | 20.79 | 24.03 | 22.77 ± 0.03 | **-5.23%** |
+| CPU utilization (%) | 56.36 | 48.76 | 51.45 ± 0.07 | +2.69 pp |
+| GPU utilization (%) | 3.82 | 3.30 | 3.48 ± 0.01 | +0.18 pp |
+| MPI communication pressure proxy | 0.342 | 0.296 | 0.312 ± 0.000 | +5.52% |
+| Backfilled jobs | 0 | 2,294.0 | 2,299.1 ± 8.5 | +0.22% |
+| Reservation overrun rate (%) | 0.0% | 0.0% | 3.64 ± 0.26% | +3.64 pp |
+| Mean overrun slip (s) | 0.0 | 0.0 | 85.7 ± 21.1 | +85.7 s |
 
-The ablation on the primary seed reproduces exactly:
+- Paired t-test on per-seed waiting-time reductions: $t(23) = 32.4$, $p < 0.0001$, 95% CI $[0.069, 0.078]$ h (SEPS outperforms EASY BF in 24/24 seeds, ranging from `0.051` to `0.093` h).
 
-| Configuration | Average waiting time (h) | Bounded slowdown |
-|---|---:|---:|
-| EASY backfill | 0.471 | 20.08 |
-| RT-Adjust only | 0.436 | 21.65 |
-| OneHot + RT + LSTM | 0.342 | 17.12 |
-| SEPS (TransE + RT + LSTM) | 0.349 | 13.62 |
+### Expanded 7-Way Ablation (Primary Seed 42)
 
-**Forecasting error depends on the PyTorch backend.** Normalised utilization MAE, mean ± std over 24 seeds:
-
-| Channel | LSTM, paper run (MPS) | LSTM, reproduction (CPU) | Transformer, paper run (MPS) | Transformer, reproduction (CPU) |
+| Configuration | Average waiting time (h) | Δ vs. EASY BF | Mean bounded slowdown | Median bounded slowdown |
 |---|---:|---:|---:|---:|
-| CPU | 0.280 ± 0.019 | 0.068 ± 0.025 | 0.068 ± 0.025 | 0.064 ± 0.026 |
-| GPU | 0.213 ± 0.014 | 0.169 ± 0.019 | 0.124 ± 0.021 | 0.123 ± 0.023 |
-| Memory | 0.119 ± 0.008 | 0.057 ± 0.015 | 0.051 ± 0.012 | 0.050 ± 0.012 |
+| EASY backfill | 0.822 | – | 32.35 | 4.70 |
+| RT-Adjust only | 0.774 | -5.75% | 40.16 | 4.55 |
+| TransE + RT (No telemetry) | 0.764 | -7.07% | 40.32 | 3.01 |
+| OneHot + RT + LSTM | 0.758 | -7.72% | 39.68 | 2.36 |
+| SEPS (TransE + RT + Transformer) | 0.755 | -8.13% | 39.64 | 2.93 |
+| SEPS (TransE + RT + LSTM) | 0.754 | -8.19% | 40.28 | 3.12 |
+| TransE + RT + Persistence ($x_{t+1} = x_t$) | 0.751 | -8.64% | 40.03 | 2.91 |
 
-- The Transformer reproduces across backends; the LSTM does not. The LSTM trained on Apple MPS has a much higher error, most likely because of backend-specific behaviour of `nn.LSTM`.
-- On CPU, the LSTM is close to the Transformer on CPU and memory utilization; the Transformer remains better on GPU utilization in all 24 seeds.
-- The scheduling metrics are essentially unaffected, because SEPS uses the forecast only as a soft ranking signal.
+### High-GPU-Contention Stress Test (`--gpu-share 0.45`, 5 Seeds)
 
-`python scripts/summarize_results.py` prints these numbers from `results/experiment_summary.json`.
+Routing ~45% of tasks (requesting 2–8 GPUs each) to the accelerator partition increases cluster-wide GPU utilization to **22.55%–26.29%**:
+
+| Metric | FCFS | EASY BF | SEPS (5 seeds) | Δ vs. EASY BF |
+|---|---:|---:|---:|---:|
+| Average waiting time (h) | 0.707 | 0.933 | 0.905 ± 0.023 | **-3.03%** |
+| Median waiting time (h) | 0.040 | 0.340 | 0.212 ± 0.004 | **-37.7%** |
+| Average bounded slowdown | 81.46 | 69.20 | 74.59 ± 0.97 | +7.79% |
+| Median bounded slowdown, primary seed | 1.79 | 7.75 | 4.41 | **-43.1%** |
+| Makespan (h) | 17.48 | 20.38 | 20.19 ± 0.07 | **-0.92%** |
+| GPU utilization (%) | 26.29 | 22.55 | 22.76 ± 0.08 | +0.21 pp |
+| Reservation overrun rate (%) | 0.0% | 0.0% | 4.08 ± 0.53% | +4.08 pp |
 
 ## Workload trace
 
-`data/traces/pwa_default.swf` is the cleaned NASA Ames iPSC/860 log (`NASA-iPSC-1993-3.1-cln.swf`), included unmodified. It is distributed under the terms of the Parallel Workloads Archive. Provenance, the required citation and download instructions are in [`data/traces/README.md`](data/traces/README.md).
+`data/traces/pwa_default.swf` is the cleaned NASA Ames iPSC/860 log (`NASA-iPSC-1993-3.1-cln.swf`), included unmodified. Provenance, the required citation and download instructions are in [`data/traces/README.md`](data/traces/README.md).
 
 ## Slurm in Docker
 
-[`docker/`](docker/README.md) contains a single-container Slurm 21.08 configuration with the three partitions and a GPU GRES definition. It is used for interface checks only; none of the reported numbers come from it.
+[`docker/`](docker/README.md) contains a single-container Slurm 21.08 configuration with the three partitions and a GPU GRES definition. It is used for interface checks only.
 
 ## Citation
 
-Please cite the article and this software. Version 1.0.0 is archived at Zenodo as
-[10.5281/zenodo.23186340](https://doi.org/10.5281/zenodo.23186340). The concept DOI
-[10.5281/zenodo.23186339](https://doi.org/10.5281/zenodo.23186339) always resolves to the latest version.
-The metadata are in [`CITATION.cff`](CITATION.cff).
+Please cite the article and this software. The metadata are in [`CITATION.cff`](CITATION.cff).
 
 ## License
 

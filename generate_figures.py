@@ -1,6 +1,6 @@
 """
 Generate publication-quality PNG figures from experimental results.
-These are embedded in the DOCX paper.
+Supports the 7-way ablation study and leakage-free temporal split outputs.
 """
 import json, os
 import numpy as np
@@ -29,7 +29,6 @@ plt.rcParams.update({
 
 COLORS = {"FCFS": "#2166AC", "Backfill": "#B2182B", "SEPS": "#1B7837"}
 
-# ===== Fig 1: Average Wait Time Comparison with Error Bars =====
 def fig_wait_time():
     agg = data["aggregated"]
     labels = ["FCFS", "EASY Backfill", "SEPS"]
@@ -44,15 +43,15 @@ def fig_wait_time():
     ax.set_ylabel("Average Wait Time (hours)")
     ax.set_title("(a) Average Wait Time Across Schedulers")
     ax.grid(axis="y", alpha=0.3, linestyle="--")
+    pad = max(means) * 0.03
     for bar, m, s in zip(bars, means, stds):
-        ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + s + 2,
-                f"{m:.1f}±{s:.1f}", ha="center", va="bottom", fontsize=9)
+        ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + s + pad,
+                f"{m:.3f}±{s:.3f}", ha="center", va="bottom", fontsize=9)
     ax.set_ylim(0, max(means) * 1.25)
     plt.tight_layout()
     plt.savefig(os.path.join(FIGS, "fig_wait_time.png"))
     plt.close()
 
-# ===== Fig 2: Bounded Slowdown Comparison =====
 def fig_slowdown():
     agg = data["aggregated"]
     labels = ["FCFS", "EASY Backfill", "SEPS"]
@@ -67,21 +66,21 @@ def fig_slowdown():
     ax.set_ylabel("Average Bounded Slowdown")
     ax.set_title("(b) Average Bounded Slowdown Across Schedulers")
     ax.grid(axis="y", alpha=0.3, linestyle="--")
+    pad = max(means) * 0.03
     for bar, m, s in zip(bars, means, stds):
-        ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + s + 0.5,
-                f"{m:.1f}±{s:.1f}", ha="center", va="bottom", fontsize=9)
-    ax.set_ylim(0, max(means) * 1.35)
+        ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + s + pad,
+                f"{m:.2f}±{s:.2f}", ha="center", va="bottom", fontsize=9)
+    ax.set_ylim(0, max(means) * 1.3)
     plt.tight_layout()
     plt.savefig(os.path.join(FIGS, "fig_slowdown.png"))
     plt.close()
 
-# ===== Fig 3: Per-Seed Consistency =====
 def fig_per_seed():
     seeds = data["per_seed"]
     x = np.arange(len(seeds))
     w = 0.25
 
-    fig, ax = plt.subplots(figsize=(7, 4.5))
+    fig, ax = plt.subplots(figsize=(9, 4.5))
     ax.bar(x - w, [s["fcfs_wait_h"] for s in seeds], w,
            label="FCFS", color=COLORS["FCFS"], alpha=0.85, edgecolor="black", linewidth=0.5)
     ax.bar(x, [s["backfill_wait_h"] for s in seeds], w,
@@ -93,16 +92,15 @@ def fig_per_seed():
     ax.set_ylabel("Average Wait Time (hours)")
     ax.set_title("Per-Seed Average Wait Time Consistency")
     ax.set_xticks(x)
-    ax.set_xticklabels([str(s["seed"]) for s in seeds])
+    ax.set_xticklabels([str(s["seed"]) for s in seeds], rotation=45, fontsize=8)
     ax.legend(loc="upper right")
     ax.grid(axis="y", alpha=0.3, linestyle="--")
     plt.tight_layout()
     plt.savefig(os.path.join(FIGS, "fig_per_seed.png"))
     plt.close()
 
-# ===== Fig 4: Runtime Adjustment Factors =====
 def fig_runtime_factors():
-    rf = data["runtime_factors"]
+    rf = data.get("runtime_factors_train") or data.get("runtime_factors")
     cats = sorted(rf.keys(), key=lambda k: rf[k])
     vals = [rf[c] for c in cats]
     nice = [c.replace("_", " ").title() for c in cats]
@@ -111,7 +109,7 @@ def fig_runtime_factors():
     colors_grad = plt.cm.RdYlGn(np.linspace(0.15, 0.85, len(cats)))
     bars = ax.barh(nice, vals, color=colors_grad, edgecolor="black", linewidth=0.5)
     ax.set_xlabel("Runtime Factor  f_c  (actual / requested)")
-    ax.set_title("Learned Per-Category Runtime Adjustment Factors")
+    ax.set_title("Out-of-Sample Per-Category Runtime Adjustment Factors")
     ax.axvline(x=1.0, color="black", linestyle="--", linewidth=0.8, alpha=0.5)
     ax.set_xlim(0, 1.1)
     for bar, v in zip(bars, vals):
@@ -122,51 +120,55 @@ def fig_runtime_factors():
     plt.savefig(os.path.join(FIGS, "fig_runtime_factors.png"))
     plt.close()
 
-# ===== Fig 5: Ablation Study =====
 def fig_ablation():
     abl = data["ablation"]
-    labels = ["Standard\nBackfill", "RT-Adjust\nOnly"]
-    wait = [abl["backfill_standard"]["avg_wait_time_s"] / 3600,
-            abl["rt_adjust_only"]["avg_wait_time_s"] / 3600]
-    slow = [abl["backfill_standard"]["avg_slowdown"],
-            abl["rt_adjust_only"]["avg_slowdown"]]
-    cols = [COLORS["Backfill"], "#FDB863"]
-    oh = abl.get("onehot_rt_forecast") or {}
-    if oh.get("avg_wait_time_s"):
-        labels.append("One-hot +\nRT+LSTM")
-        wait.append(oh["avg_wait_time_s"] / 3600)
-        slow.append(oh["avg_slowdown"])
-        cols.append("#B2ABD2")
-    labels.append("Full\nSEPS")
-    wait.append(abl["seps_full"]["avg_wait_time_s"] / 3600)
-    slow.append(abl["seps_full"]["avg_slowdown"])
-    cols.append(COLORS["SEPS"])
+    entries = [
+        ("EASY\nBackfill", abl.get("backfill_standard"), COLORS["Backfill"]),
+        ("RT-Adjust\nOnly", abl.get("rt_adjust_only"), "#FDB863"),
+        ("One-hot+\nRT+LSTM", abl.get("onehot_rt_lstm") or abl.get("onehot_rt_forecast"), "#B2ABD2"),
+        ("TransE+RT\n(No Tel.)", abl.get("transe_rt_no_telemetry"), "#80CDC1"),
+        ("TransE+RT\n+Persist.", abl.get("transe_rt_persistence"), "#4393C3"),
+        ("SEPS\n(LSTM)", abl.get("seps_lstm") or abl.get("seps_full"), COLORS["SEPS"]),
+        ("SEPS\n(Transf.)", abl.get("seps_transformer"), "#006837"),
+    ]
+    labels, wait, slow, cols = [], [], [], []
+    for lbl, d, c in entries:
+        if d and "avg_wait_time_s" in d:
+            labels.append(lbl)
+            wait.append(d["avg_wait_time_s"] / 3600)
+            slow.append(d["avg_slowdown"])
+            cols.append(c)
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, 4))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 4.5))
 
     bars1 = ax1.bar(labels, wait, color=cols, alpha=0.85,
                     edgecolor="black", linewidth=0.8)
     ax1.set_ylabel("Average Wait Time (hours)")
-    ax1.set_title("(a) Wait Time")
+    ax1.set_title("(a) Wait Time Across Ablation Variants")
+    ax1.tick_params(axis="x", labelsize=8.5)
     ax1.grid(axis="y", alpha=0.3, linestyle="--")
+    w_pad = max(wait) * 0.025
     for b, v in zip(bars1, wait):
-        ax1.text(b.get_x() + b.get_width()/2, b.get_height() + 1,
-                 f"{v:.1f}h", ha="center", fontsize=9)
+        ax1.text(b.get_x() + b.get_width()/2, b.get_height() + w_pad,
+                 f"{v:.3f}h", ha="center", fontsize=8)
+    ax1.set_ylim(0, max(wait) * 1.18)
 
     bars2 = ax2.bar(labels, slow, color=cols, alpha=0.85,
                     edgecolor="black", linewidth=0.8)
     ax2.set_ylabel("Average Bounded Slowdown")
-    ax2.set_title("(b) Bounded Slowdown")
+    ax2.set_title("(b) Bounded Slowdown Across Ablation Variants")
+    ax2.tick_params(axis="x", labelsize=8.5)
     ax2.grid(axis="y", alpha=0.3, linestyle="--")
+    s_pad = max(slow) * 0.025
     for b, v in zip(bars2, slow):
-        ax2.text(b.get_x() + b.get_width()/2, b.get_height() + 0.3,
-                 f"{v:.1f}", ha="center", fontsize=9)
+        ax2.text(b.get_x() + b.get_width()/2, b.get_height() + s_pad,
+                 f"{v:.2f}", ha="center", fontsize=8)
+    ax2.set_ylim(0, max(slow) * 1.18)
 
     plt.tight_layout()
     plt.savefig(os.path.join(FIGS, "fig_ablation.png"))
     plt.close()
 
-# ===== Fig 6: Forecasting MAE comparison =====
 def fig_forecasting():
     lstm = np.array(data["forecasting"]["lstm_mae_per_seed"])
     tran = np.array(data["forecasting"]["transformer_mae_per_seed"])
@@ -194,7 +196,6 @@ def fig_forecasting():
     plt.close()
 
 def fig_network_contention():
-    """Mean MPI/network-intensity proxy (if present in experiment_summary)."""
     agg = data.get("aggregated", {})
     if not all(
         "mean_network_contention" in agg.get(k, {})
@@ -212,8 +213,9 @@ def fig_network_contention():
     ax.set_ylabel("Mean network-intensity proxy (time avg.)")
     ax.set_title("Network / MPI Intensity Proxy by Scheduler")
     ax.grid(axis="y", alpha=0.3, linestyle="--")
+    pad = max(means) * 0.03
     for bar, m, s in zip(bars, means, stds):
-        ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + s + 0.005,
+        ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + s + pad,
                 f"{m:.3f}±{s:.3f}", ha="center", va="bottom", fontsize=9)
     ax.set_ylim(0, max(means) * 1.3)
     plt.tight_layout()
